@@ -7,6 +7,11 @@ final class App: NSObject, NSApplicationDelegate, PHPhotoLibraryChangeObserver {
     let menu = NSMenu()
     let prefs = UserDefaults.standard
     var observing = false
+    private let countQueue = DispatchQueue(label: "local.photocount.count", qos: .utility)
+    private var counting = false
+    private var pending = false
+    private var snapshot: (photos: Int, videos: Int, date: Date)?
+    private var access: PHAuthorizationStatus = .notDetermined
     var lastTitle = "—"
     var mode: Int { prefs.integer(forKey: "displayMode") }
     var showIcon: Bool { prefs.object(forKey: "showIcon") as? Bool ?? true }
@@ -36,8 +41,8 @@ final class App: NSObject, NSApplicationDelegate, PHPhotoLibraryChangeObserver {
         menu.addItem(login)
         if status == .requiresApproval { action("打开登录项设置以批准", #selector(openLoginSettings)) }
     }
-    @objc func changeMode(_ sender: NSMenuItem) { prefs.set(sender.tag, forKey: "displayMode"); refresh() }
-    @objc func toggleIcon() { prefs.set(!showIcon, forKey: "showIcon"); refresh() }
+    @objc func changeMode(_ sender: NSMenuItem) { prefs.set(sender.tag, forKey: "displayMode"); render() }
+    @objc func toggleIcon() { prefs.set(!showIcon, forKey: "showIcon"); render() }
     @objc func openLoginSettings() { SMAppService.openSystemSettingsLoginItems() }
     @objc func toggleLogin() {
         do {
@@ -48,7 +53,7 @@ final class App: NSObject, NSApplicationDelegate, PHPhotoLibraryChangeObserver {
         } catch {
             let alert = NSAlert(); alert.messageText = "无法修改登录项"; alert.informativeText = error.localizedDescription; alert.runModal()
         }
-        refresh()
+        render()
     }
     @objc func copyLine(_ sender: NSMenuItem) {
         NSPasteboard.general.clearContents(); NSPasteboard.general.setString(sender.representedObject as? String ?? sender.title, forType: .string)
@@ -67,22 +72,50 @@ final class App: NSObject, NSApplicationDelegate, PHPhotoLibraryChangeObserver {
     func line(_ title: String) { let entry = NSMenuItem(title: title, action: nil, keyEquivalent: ""); entry.isEnabled = false; menu.addItem(entry) }
     func action(_ title: String, _ selector: Selector) { let entry = NSMenuItem(title: title, action: selector, keyEquivalent: ""); entry.target = self; menu.addItem(entry) }
     @objc func refresh() {
-        let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
-        guard status == .authorized || status == .limited else {
+        access = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        guard access == .authorized || access == .limited else {
+            snapshot = nil; pending = false; render(); return
+        }
+        if !observing { PHPhotoLibrary.shared().register(self); observing = true }
+        if counting { pending = true; return }
+        counting = true
+        if snapshot == nil { render() }
+        countQueue.async { [weak self] in
+            let options = PHFetchOptions(); options.includeHiddenAssets = false; options.includeAllBurstAssets = false
+            let assets = PHAsset.fetchAssets(with: options)
+            var photos = 0; var videos = 0
+            assets.enumerateObjects { asset, _, _ in
+                if asset.mediaType == .image { photos += 1 }
+                if asset.mediaType == .video { videos += 1 }
+            }
+            let result = (photos: photos, videos: videos, date: Date())
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return }
+                self.counting = false
+                let current = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+                if current == self.access && (current == .authorized || current == .limited) {
+                    self.snapshot = result
+                } else { self.snapshot = nil }
+                self.access = current
+                self.render()
+                if self.pending { self.pending = false; self.refresh() }
+            }
+        }
+    }
+    func render() {
+        guard access == .authorized || access == .limited else {
             menu.removeAllItems(); updateButton("—")
             line("需要照片访问权限")
             action("请求访问权限", #selector(requestAccess))
             action("打开系统设置", #selector(settings))
             preferencesMenu(); action("退出 PhotoCount", #selector(quit)); return
         }
-        if !observing { PHPhotoLibrary.shared().register(self); observing = true }
-        let options = PHFetchOptions(); options.includeHiddenAssets = false; options.includeAllBurstAssets = false
-        let assets = PHAsset.fetchAssets(with: options)
-        var photos = 0; var videos = 0
-        assets.enumerateObjects { asset, _, _ in
-            if asset.mediaType == .image { photos += 1 }
-            if asset.mediaType == .video { videos += 1 }
+        guard let data = snapshot else {
+            menu.removeAllItems(); updateButton("…")
+            line("正在统计图库…")
+            preferencesMenu(); action("退出 PhotoCount", #selector(quit)); return
         }
+        let photos = data.photos; let videos = data.videos
         let total = photos + videos
         let f = NumberFormatter(); f.numberStyle = .decimal
         func fmt(_ n: Int) -> String { f.string(from: NSNumber(value: n)) ?? String(n) }
@@ -94,10 +127,10 @@ final class App: NSObject, NSApplicationDelegate, PHPhotoLibraryChangeObserver {
         menu.removeAllItems()
         line("PhotoCount · 照片图库统计")
         countLine("全部项目：", fmt(total)); countLine("照片：", fmt(photos)); countLine("视频：", fmt(videos))
-        if status == .limited { line("有限权限：统计可能不完整") }
+        if access == .limited { line("有限权限：统计可能不完整") }
         line("PhotoKit 可见资产 · 不含隐藏项目")
-        line("更新：" + DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium))
-        menu.addItem(.separator()); action("立即刷新", #selector(refresh)); action("打开照片", #selector(openPhotos)); preferencesMenu(); menu.addItem(.separator()); line("版本 v0.1.1"); action("退出 PhotoCount", #selector(quit))
+        line("更新：" + DateFormatter.localizedString(from: data.date, dateStyle: .none, timeStyle: .medium))
+        menu.addItem(.separator()); action("立即刷新", #selector(refresh)); action("打开照片", #selector(openPhotos)); preferencesMenu(); menu.addItem(.separator()); line("版本 v0.1.2"); action("退出 PhotoCount", #selector(quit))
     }
     @objc func requestAccess() { PHPhotoLibrary.requestAuthorization(for: .readWrite) { [weak self] _ in DispatchQueue.main.async { self?.refresh() } } }
     @objc func settings() { if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Photos") { NSWorkspace.shared.open(url) } }
