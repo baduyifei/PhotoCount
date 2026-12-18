@@ -1,22 +1,50 @@
-# PhotoCount v0.1.6
+# PhotoCount
 
-macOS 13+，Intel / Apple Silicon。仅统计 PhotoKit 可见照片与视频，不修改图库，不上传数据。
+轻量级 macOS 菜单栏照片与视频数量统计工具。
 
-## 制作者：最后一次打包
-在 Mac 终端运行 `cd ~/Downloads/PhotoCount-v0.1.6 && bash package.command`。
-需要 Apple Command Line Tools（若缺少，运行 `xcode-select --install`）。脚本分别编译两种架构，合并、生成图标、本地签名、验证签名、制作并校验 DMG 和 APP ZIP，输出至 dist。不会退出、卸载或覆盖现有安装。可重复执行，覆盖 dist 中同版本产物。
+**开发者 / Developer：** 八度易飞·baduyifei（baduyifei@gmail.com）  
+**当前版本 / Version：** v0.1.6  
+**系统要求 / Requirements：** macOS 13.0+；Intel / Apple Silicon 通用构建。
 
-## 接收者：安装
-打开 DMG，将 PhotoCount 拖到 Applications。也可以解压 APP ZIP 后拖入应用程序。启动后通过菜单请求照片访问权限。若之前安装过旧版，先退出旧版；建议替换原安装位置，避免两个同标识符的副本及登录项冲突。原安装在 ~/Applications 的用户可直接拖到该目录替换。不要同时运行两个版本。登录项及照片授权可能需要重新确认。
+## 功能 / Features
 
-## 签名限制
-本地 ad-hoc 签名不是 Developer ID 签名，也没有 Apple 公证。接收者可能遇到 Gatekeeper 拦截；仅在确认来源和校验值可信后，按系统设置 > 隐私与安全性提供的“仍要打开”选项操作（若系统允许）。不关闭 Gatekeeper 或 SIP，不批量移除隔离属性。若系统不允许，需正式签名和公证版本。
+- 菜单栏显示照片、视频及总项目数，支持三种显示模式及图标开关。
+- PhotoKit 后台异步统计、缓存渲染、图库变化监听及定时刷新。
+- 登录启动设置、原生 NSPanel 启动定位引导。
+- 不修改照片图库，不上传照片；有限授权可能导致统计不完整。
 
-## 验收
-确认版本、两种架构、照片数量、显示切换、自动刷新及登录项。当前仅完成 Linux 环境下的源码差异与脚本静态检查；macOS 编译、DMG 生成和两种架构实机测试由实际打包验证。DMG 使用系统默认 Finder 布局，不包含定制背景。
+## 安装 / Installation
 
-## 重复打开验收
-退出旧版并替换同一安装位置。启动后关闭引导，在 Finder 再次双击同一 APP，确认浮层重新出现。新版直接处理 Reopen Apple Event，并保留代理回调，延迟合并请求，使用 semitransient 浮层避免 Finder 激活切换立即关闭。首次启动标记保持不变。
+正式构建产物为 DMG。打开后将 PhotoCount 拖入 Applications，退出并替换旧版，避免同时运行不同位置的副本。首次启动按提示授权照片访问。
 
+目前采用 ad hoc 签名，未完成 Developer ID 签名或 Apple 公证，其他 Mac 可能拦截启动。仅在确认来源可信后使用系统提供的允许打开选项，不关闭系统安全机制。
 
-v0.1.6: 每次进程启动均显示引导，包括登录自动启动；暂时不保证静默登录。
+## 从源码构建 / Build
+
+需要 macOS 和 Apple Command Line Tools。在仓库根目录运行：
+
+```bash
+bash package.command
+```
+
+脚本构建 x86_64 与 arm64 通用 APP，生成并验证 DMG、APP ZIP 和 SHA256SUMS.txt，输出至 `dist/`。不会自动替换现有安装。
+
+## 版本历史 / Changelog
+
+参见 [CHANGELOG.md](CHANGELOG.md)，包含 v0.1.0 至 v0.1.6 的开发、修复、失败尝试及实机验收记录。
+
+## 验证与限制 / Validation
+
+v0.1.6 已在开发者 Intel Mac 完成六项实机验收。Apple Silicon 实际运行、登录启动、8 秒自动关闭及长期稳定性仍待单独验证。当前登录自动启动也会显示引导；后续计划恢复静默启动。DMG 暂用默认布局及原有图标。
+
+## 开发者 / Author
+
+八度易飞·baduyifei（baduyifei@gmail.com）
+
+## 许可证 / License
+
+尚未选定开源许可证。公开源码不代表已授予开源使用、修改或再分发许可。
+
+## License
+
+[MIT](LICENSE). Historical source snapshots v0.1.0–v0.1.6 are also offered under MIT. See [history](HISTORY.md).

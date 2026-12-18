@@ -24,5 +24,7 @@
 	<true/>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>仅统计照片和视频数量，不修改图库。</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>Copyright © 2026 八度易飞 · baduyifei</string>
 </dict>
 </plist>
