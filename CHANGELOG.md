@@ -1,6 +1,15 @@
 # PhotoCount — CHANGELOG
 
-历史补录日期：2026-12-18；截至 v0.1.4 的累计版本记录（包含后续确认的历史验收结果）。
+历史补录日期：2026-12-18；截至 v0.1.5 的累计版本记录（包含后续确认的历史验收结果）。
+
+## [0.1.5] — 2026-12-18｜重复启动修复尝试
+### Added / Changed
+- 通过 NSAppleEventManager 注册 kAEReopenApplication，保留 applicationShouldHandleReopen 代理回调；合并重复请求并延迟展示。
+- 调整 NSPopover 关闭行为，尝试减少 Finder 激活切换影响；保留首次启动标记、授权引导和菜单入口。
+- 保留统计、偏好、图标及 DMG 分发机制。
+### Validation / Known issues
+- 用户截图确认 DMG、ZIP、APP 和校验文件已生成，菜单栏出现图标。
+- 用户确认首次启动与重复启动均未出现引导；本次修复未达到目标。后续由 v0.1.6 重构解决。
 
 ## [0.1.4] — 2026-12-18｜首次使用与启动反馈
 ### Added

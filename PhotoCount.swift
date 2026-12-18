@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import SwiftUI
 import Photos
 import ServiceManagement
@@ -83,7 +84,7 @@ final class App: NSObject, NSApplicationDelegate, PHPhotoLibraryChangeObserver {
             let popover = NSPopover()
             popover.contentViewController = controller
             popover.contentSize = NSSize(width: 330, height: 225)
-            popover.behavior = .transient
+            popover.behavior = .semitransient
             welcome = popover
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         } else {
@@ -98,8 +99,33 @@ final class App: NSObject, NSApplicationDelegate, PHPhotoLibraryChangeObserver {
         welcome?.close(); welcome = nil
         fallback?.orderOut(nil); fallback = nil
     }
+    private var reopenWork: DispatchWorkItem?
+    private func scheduleReopen() {
+        reopenWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self = self else { return }
+            self.access = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+            NSApp.activate(ignoringOtherApps: true)
+            self.showWelcome()
+        }
+        reopenWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+    }
+    @objc func handleReopenEvent(_ event: NSAppleEventDescriptor, withReplyEvent reply: NSAppleEventDescriptor) {
+        scheduleReopen()
+    }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        showWelcome(); return false
+        scheduleReopen(); return false
+    }
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        NSAppleEventManager.shared().setEventHandler(self,
+            andSelector: #selector(handleReopenEvent(_:withReplyEvent:)),
+            forEventClass: AEEventClass(kCoreEventClass),
+            andEventID: AEEventID(kAEReopenApplication))
+    }
+    func applicationWillTerminate(_ notification: Notification) {
+        NSAppleEventManager.shared().removeEventHandler(forEventClass: AEEventClass(kCoreEventClass),
+            andEventID: AEEventID(kAEReopenApplication))
     }
     var timer: Timer?
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -173,7 +199,7 @@ final class App: NSObject, NSApplicationDelegate, PHPhotoLibraryChangeObserver {
         if access == .limited { line("有限权限：统计可能不完整") }
         line("PhotoKit 可见资产 · 不含隐藏项目")
         line("更新：" + DateFormatter.localizedString(from: data.date, dateStyle: .none, timeStyle: .medium))
-        menu.addItem(.separator()); action("立即刷新", #selector(refresh)); action("打开照片", #selector(openPhotos)); preferencesMenu(); menu.addItem(.separator()); line("版本 v0.1.4"); action("退出 PhotoCount", #selector(quit))
+        menu.addItem(.separator()); action("立即刷新", #selector(refresh)); action("打开照片", #selector(openPhotos)); preferencesMenu(); menu.addItem(.separator()); line("版本 v0.1.5"); action("退出 PhotoCount", #selector(quit))
     }
     @objc func requestAccess() { PHPhotoLibrary.requestAuthorization(for: .readWrite) { [weak self] _ in DispatchQueue.main.async { self?.refresh() } } }
     @objc func settings() { if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Photos") { NSWorkspace.shared.open(url) } }

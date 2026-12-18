@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOT="$PWD"
-VERSION=0.1.4
+VERSION=0.1.5
 [[ $(uname -s) == Darwin ]] || { echo '需要 macOS'; exit 1; }
 xcrun --find swiftc >/dev/null
 WORK=$(mktemp -d)
@@ -13,7 +13,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$OUT"
 cp Info.plist "$APP/Contents/Info.plist"
 for ARCH in x86_64 arm64; do
   echo "编译 $ARCH ..."
-  xcrun swiftc -O -target "$ARCH-apple-macos13.0" PhotoCount.swift -framework AppKit -framework Photos -framework ServiceManagement -o "$WORK/PhotoCount-$ARCH"
+  xcrun swiftc -O -target "$ARCH-apple-macos13.0" PhotoCount.swift -framework Carbon -framework AppKit -framework Photos -framework ServiceManagement -o "$WORK/PhotoCount-$ARCH"
 done
 xcrun lipo -create "$WORK/PhotoCount-x86_64" "$WORK/PhotoCount-arm64" -output "$APP/Contents/MacOS/PhotoCount"
 xcrun lipo "$APP/Contents/MacOS/PhotoCount" -verify_arch x86_64 arm64

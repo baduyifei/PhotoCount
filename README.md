@@ -1,9 +1,9 @@
-# PhotoCount v0.1.4
+# PhotoCount v0.1.5
 
 macOS 13+，Intel / Apple Silicon。仅统计 PhotoKit 可见照片与视频，不修改图库，不上传数据。
 
 ## 制作者：最后一次打包
-在 Mac 终端运行 `cd ~/Downloads/PhotoCount-v0.1.4 && bash package.command`。
+在 Mac 终端运行 `cd ~/Downloads/PhotoCount-v0.1.5 && bash package.command`。
 需要 Apple Command Line Tools（若缺少，运行 `xcode-select --install`）。脚本分别编译两种架构，合并、生成图标、本地签名、验证签名、制作并校验 DMG 和 APP ZIP，输出至 dist。不会退出、卸载或覆盖现有安装。可重复执行，覆盖 dist 中同版本产物。
 
 ## 接收者：安装
@@ -14,3 +14,6 @@ macOS 13+，Intel / Apple Silicon。仅统计 PhotoKit 可见照片与视频，�
 
 ## 验收
 确认版本、两种架构、照片数量、显示切换、自动刷新及登录项。当前仅完成 Linux 环境下的源码差异与脚本静态检查；macOS 编译、DMG 生成和两种架构实机测试由实际打包验证。DMG 使用系统默认 Finder 布局，不包含定制背景。
+
+## 重复打开验收
+退出旧版并替换同一安装位置。启动后关闭引导，在 Finder 再次双击同一 APP，确认浮层重新出现。新版直接处理 Reopen Apple Event，并保留代理回调，延迟合并请求，使用 semitransient 浮层避免 Finder 激活切换立即关闭。首次启动标记保持不变。
