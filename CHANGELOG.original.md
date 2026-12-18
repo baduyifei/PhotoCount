@@ -1,3 +1,9 @@
+## v0.1.6 — 2026-12-18
+
+- Replace status-item popover with retained floating NSPanel; anchor near menu bar, independent of menu tracking.
+- Show on every process launch (including login temporarily), and on reopen. Remove premature first-run flag.
+- Keep PhotoKit counting unchanged.
+
 # v0.1.5 — 2026-12-18
 
 - 直接处理 Reopen Apple Event，保留代理回调并合并重复请求。

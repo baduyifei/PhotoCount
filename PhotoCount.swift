@@ -79,19 +79,26 @@ final class App: NSObject, NSApplicationDelegate, PHPhotoLibraryChangeObserver {
                 if self.access == .notDetermined { self.requestAccess() } else { self.settings() }
             })
         let controller = NSHostingController(rootView: view)
-        if let button = item.button, let window = button.window, window.isVisible,
-           NSScreen.screens.contains(where: { $0.frame.intersects(window.frame) }) {
-            let popover = NSPopover()
-            popover.contentViewController = controller
-            popover.contentSize = NSSize(width: 330, height: 225)
-            popover.behavior = .semitransient
-            welcome = popover
-            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        } else {
-            let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 330, height: 225), styleMask: [.titled, .closable, .nonactivatingPanel], backing: .buffered, defer: false)
-            panel.title = "PhotoCount"; panel.isFloatingPanel = true
-            panel.contentViewController = controller; panel.center(); panel.orderFrontRegardless(); fallback = panel
-        }
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 330, height: 225), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.isFloatingPanel = true
+        panel.hidesOnDeactivate = false
+        panel.level = .popUpMenu
+        panel.backgroundColor = .clear
+        panel.isOpaque = false
+        panel.hasShadow = true
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.contentViewController = controller
+        let screen = item.button?.window?.screen ?? NSScreen.main
+        if let screen = screen {
+            let area = screen.visibleFrame
+            let anchor = item.button?.window?.frame.midX ?? area.maxX - 175
+            let x = min(max(anchor - 165, area.minX + 8), area.maxX - 338)
+            panel.setFrameOrigin(NSPoint(x: x, y: area.maxY - 233))
+        } else { panel.center() }
+        fallback = panel
+        panel.orderFrontRegardless()
+        NSLog("PhotoCount welcome panel ordered front: %@", NSStringFromRect(panel.frame))
         if authorized { welcomeTimer = Timer.scheduledTimer(withTimeInterval: 8, repeats: false) { [weak self] _ in self?.closeWelcome() } }
     }
     func closeWelcome() {
@@ -105,7 +112,6 @@ final class App: NSObject, NSApplicationDelegate, PHPhotoLibraryChangeObserver {
         let work = DispatchWorkItem { [weak self] in
             guard let self = self else { return }
             self.access = PHPhotoLibrary.authorizationStatus(for: .readWrite)
-            NSApp.activate(ignoringOtherApps: true)
             self.showWelcome()
         }
         reopenWork = work
@@ -132,10 +138,8 @@ final class App: NSObject, NSApplicationDelegate, PHPhotoLibraryChangeObserver {
         item.menu = menu
         updateButton("…")
         refresh()
-        if !prefs.bool(forKey: "welcomeShown014") {
-            prefs.set(true, forKey: "welcomeShown014")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.showWelcome() }
-        }
+        // Show on every process launch, including login launch, until launch origin can be reliably distinguished.
+        scheduleReopen()
         timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in self?.refresh() }
     }
     func line(_ title: String) { let entry = NSMenuItem(title: title, action: nil, keyEquivalent: ""); entry.isEnabled = false; menu.addItem(entry) }
@@ -199,7 +203,7 @@ final class App: NSObject, NSApplicationDelegate, PHPhotoLibraryChangeObserver {
         if access == .limited { line("有限权限：统计可能不完整") }
         line("PhotoKit 可见资产 · 不含隐藏项目")
         line("更新：" + DateFormatter.localizedString(from: data.date, dateStyle: .none, timeStyle: .medium))
-        menu.addItem(.separator()); action("立即刷新", #selector(refresh)); action("打开照片", #selector(openPhotos)); preferencesMenu(); menu.addItem(.separator()); line("版本 v0.1.5"); action("退出 PhotoCount", #selector(quit))
+        menu.addItem(.separator()); action("立即刷新", #selector(refresh)); action("打开照片", #selector(openPhotos)); preferencesMenu(); menu.addItem(.separator()); line("版本 v0.1.6"); action("退出 PhotoCount", #selector(quit))
     }
     @objc func requestAccess() { PHPhotoLibrary.requestAuthorization(for: .readWrite) { [weak self] _ in DispatchQueue.main.async { self?.refresh() } } }
     @objc func settings() { if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Photos") { NSWorkspace.shared.open(url) } }
@@ -234,6 +238,7 @@ private struct WelcomeView: View {
                 }
             }
         }.padding(20).frame(width: 330, height: 225)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
     }
 }
 let app = NSApplication.shared

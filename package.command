@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOT="$PWD"
-VERSION=0.1.5
+VERSION=0.1.6
 [[ $(uname -s) == Darwin ]] || { echo '需要 macOS'; exit 1; }
 xcrun --find swiftc >/dev/null
 WORK=$(mktemp -d)
