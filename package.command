@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOT="$PWD"
-VERSION=0.1.3
+VERSION=0.1.4
 [[ $(uname -s) == Darwin ]] || { echo '需要 macOS'; exit 1; }
 xcrun --find swiftc >/dev/null
 WORK=$(mktemp -d)
@@ -16,7 +16,7 @@ for ARCH in x86_64 arm64; do
   xcrun swiftc -O -target "$ARCH-apple-macos13.0" PhotoCount.swift -framework AppKit -framework Photos -framework ServiceManagement -o "$WORK/PhotoCount-$ARCH"
 done
 xcrun lipo -create "$WORK/PhotoCount-x86_64" "$WORK/PhotoCount-arm64" -output "$APP/Contents/MacOS/PhotoCount"
-xcrun lipo -verify_arch x86_64 arm64 "$APP/Contents/MacOS/PhotoCount"
+xcrun lipo "$APP/Contents/MacOS/PhotoCount" -verify_arch x86_64 arm64
 iconutil -c icns AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"
 codesign --force --sign - "$APP"
 codesign --verify --strict --verbose=2 "$APP"

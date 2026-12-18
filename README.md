@@ -1,9 +1,9 @@
-# PhotoCount v0.1.3
+# PhotoCount v0.1.4
 
 macOS 13+，Intel / Apple Silicon。仅统计 PhotoKit 可见照片与视频，不修改图库，不上传数据。
 
 ## 制作者：最后一次打包
-在 Mac 终端运行 `cd ~/Downloads/PhotoCount-v0.1.3 && bash package.command`。
+在 Mac 终端运行 `cd ~/Downloads/PhotoCount-v0.1.4 && bash package.command`。
 需要 Apple Command Line Tools（若缺少，运行 `xcode-select --install`）。脚本分别编译两种架构，合并、生成图标、本地签名、验证签名、制作并校验 DMG 和 APP ZIP，输出至 dist。不会退出、卸载或覆盖现有安装。可重复执行，覆盖 dist 中同版本产物。
 
 ## 接收者：安装

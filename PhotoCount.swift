@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import Photos
 import ServiceManagement
 
@@ -39,6 +40,7 @@ final class App: NSObject, NSApplicationDelegate, PHPhotoLibraryChangeObserver {
         let status = SMAppService.mainApp.status
         login.state = status == .enabled ? .on : (status == .requiresApproval ? .mixed : .off)
         menu.addItem(login)
+        action("使用引导", #selector(showWelcome))
         if status == .requiresApproval { action("打开登录项设置以批准", #selector(openLoginSettings)) }
     }
     @objc func changeMode(_ sender: NSMenuItem) { prefs.set(sender.tag, forKey: "displayMode"); render() }
@@ -62,11 +64,52 @@ final class App: NSObject, NSApplicationDelegate, PHPhotoLibraryChangeObserver {
         let entry = NSMenuItem(title: title + value, action: #selector(copyLine(_:)), keyEquivalent: "")
         entry.target = self; entry.representedObject = value; entry.toolTip = "点击复制数量"; menu.addItem(entry)
     }
+    private var welcome: NSPopover?
+    private var fallback: NSPanel?
+    private var welcomeTimer: Timer?
+    @objc func showWelcome() {
+        closeWelcome()
+        let authorized = access == .authorized || access == .limited
+        let view = WelcomeView(authorized: authorized, denied: access == .denied || access == .restricted,
+            dismiss: { [weak self] in self?.closeWelcome() },
+            authorize: { [weak self] in
+                guard let self = self else { return }
+                self.closeWelcome()
+                if self.access == .notDetermined { self.requestAccess() } else { self.settings() }
+            })
+        let controller = NSHostingController(rootView: view)
+        if let button = item.button, let window = button.window, window.isVisible,
+           NSScreen.screens.contains(where: { $0.frame.intersects(window.frame) }) {
+            let popover = NSPopover()
+            popover.contentViewController = controller
+            popover.contentSize = NSSize(width: 330, height: 225)
+            popover.behavior = .transient
+            welcome = popover
+            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        } else {
+            let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 330, height: 225), styleMask: [.titled, .closable, .nonactivatingPanel], backing: .buffered, defer: false)
+            panel.title = "PhotoCount"; panel.isFloatingPanel = true
+            panel.contentViewController = controller; panel.center(); panel.orderFrontRegardless(); fallback = panel
+        }
+        if authorized { welcomeTimer = Timer.scheduledTimer(withTimeInterval: 8, repeats: false) { [weak self] _ in self?.closeWelcome() } }
+    }
+    func closeWelcome() {
+        welcomeTimer?.invalidate(); welcomeTimer = nil
+        welcome?.close(); welcome = nil
+        fallback?.orderOut(nil); fallback = nil
+    }
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showWelcome(); return false
+    }
     var timer: Timer?
     func applicationDidFinishLaunching(_ notification: Notification) {
         item.menu = menu
         updateButton("…")
         refresh()
+        if !prefs.bool(forKey: "welcomeShown014") {
+            prefs.set(true, forKey: "welcomeShown014")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.showWelcome() }
+        }
         timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in self?.refresh() }
     }
     func line(_ title: String) { let entry = NSMenuItem(title: title, action: nil, keyEquivalent: ""); entry.isEnabled = false; menu.addItem(entry) }
@@ -130,13 +173,42 @@ final class App: NSObject, NSApplicationDelegate, PHPhotoLibraryChangeObserver {
         if access == .limited { line("有限权限：统计可能不完整") }
         line("PhotoKit 可见资产 · 不含隐藏项目")
         line("更新：" + DateFormatter.localizedString(from: data.date, dateStyle: .none, timeStyle: .medium))
-        menu.addItem(.separator()); action("立即刷新", #selector(refresh)); action("打开照片", #selector(openPhotos)); preferencesMenu(); menu.addItem(.separator()); line("版本 v0.1.3"); action("退出 PhotoCount", #selector(quit))
+        menu.addItem(.separator()); action("立即刷新", #selector(refresh)); action("打开照片", #selector(openPhotos)); preferencesMenu(); menu.addItem(.separator()); line("版本 v0.1.4"); action("退出 PhotoCount", #selector(quit))
     }
     @objc func requestAccess() { PHPhotoLibrary.requestAuthorization(for: .readWrite) { [weak self] _ in DispatchQueue.main.async { self?.refresh() } } }
     @objc func settings() { if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Photos") { NSWorkspace.shared.open(url) } }
     @objc func openPhotos() { if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Photos") { NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration(), completionHandler: nil) } }
     @objc func quit() { NSApp.terminate(nil) }
     func photoLibraryDidChange(_ changeInstance: PHChange) { DispatchQueue.main.async { [weak self] in self?.refresh() } }
+}
+private struct WelcomeView: View {
+    let authorized: Bool
+    let denied: Bool
+    let dismiss: () -> Void
+    let authorize: () -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 48, height: 48)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("PhotoCount").font(.title2.weight(.semibold))
+                    Label("已在菜单栏运行", systemImage: "checkmark.circle.fill").font(.subheadline).foregroundColor(.green)
+                }
+                Spacer()
+            }
+            Text("点击菜单栏的照片统计图标，即可查看照片与视频数量。若图标被隐藏，请检查菜单栏空间或管理工具。").font(.subheadline).fixedSize(horizontal: false, vertical: true)
+            Divider()
+            if authorized {
+                Button("开始使用", action: dismiss).buttonStyle(.borderedProminent).frame(maxWidth: .infinity, alignment: .trailing)
+            } else {
+                HStack {
+                    Button("稍后", action: dismiss)
+                    Spacer()
+                    Button(denied ? "打开照片权限设置" : "授权访问照片", action: authorize).buttonStyle(.borderedProminent)
+                }
+            }
+        }.padding(20).frame(width: 330, height: 225)
+    }
 }
 let app = NSApplication.shared
 let delegate = App(); app.delegate = delegate; app.setActivationPolicy(.accessory); app.run()
