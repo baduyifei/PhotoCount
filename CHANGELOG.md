@@ -1,6 +1,18 @@
 # PhotoCount — CHANGELOG
 
-历史补录日期：2026-12-18；截至 v0.1.2 的累计版本记录（包含后续确认的历史验收结果）。
+历史补录日期：2026-12-18；截至 v0.1.3 的累计版本记录（包含后续确认的历史验收结果）。
+
+## [0.1.3] — 2026-12-18｜应用打包与分发
+### Added
+- package.command 自动编译 x86_64、arm64（最低 macOS 13），通过 lipo 合并 Universal Binary 并验证架构。
+- 生成标准 APP bundle、ICNS 图标、ad hoc 签名并验证；生成 APP ZIP、含 Applications 链接的 UDZO DMG、SHA256SUMS.txt；校验 DMG 后打开 dist。
+- 打包与安装分离，不主动覆盖运行中的旧版；普通接收者无需编译工具。
+### Fixed / Incident
+- 首次打包在 lipo -verify_arch 阶段失败：文件路径被识别为架构参数。用户按指导修正本地脚本后重新打包成功；正式源码修复纳入 v0.1.4。
+### Validation / Known issues
+- 用户终端截图确认签名验证通过、DMG 校验 VALID、打包完成；应用已拖入 Applications 并出现菜单栏图标。
+- 尚未验证 Apple Silicon 实际运行及其他电脑 Gatekeeper 行为；DMG 为默认布局，原图标沿用，无公证。
+- 启动无明显反馈，用户误认为应用未打开，触发 v0.1.4 需求。
 
 ## [0.1.2] — 2026-12-18｜性能优化
 ### Fixed / Changed

@@ -1,12 +1,16 @@
-# PhotoCount v0.1.2
-macOS 13+，Intel / Apple Silicon 本机编译。需要 Apple Command Line Tools（`xcode-select --install`）。
+# PhotoCount v0.1.3
 
-解压后进入 PhotoCount 文件夹，执行 `bash build.command`。构建成功后自动停止旧 PhotoCount 进程，将新版安装至 `~/Applications/PhotoCount.app` 并启动。已有该位置的旧版本会备份；原下载目录中的旧版不会删除。不要同时启动旧版。若权限重新弹出，请授权照片访问。
+macOS 13+，Intel / Apple Silicon。仅统计 PhotoKit 可见照片与视频，不修改图库，不上传数据。
 
-菜单栏点击数字打开菜单；点击统计数字可复制；显示设置可切换三种模式和图标。登录时自动启动默认不主动注册，手动点击开关；如需批准，在系统设置的登录项中确认。退出不会取消登录项。
+## 制作者：最后一次打包
+在 Mac 终端运行 `cd ~/Downloads/PhotoCount-v0.1.3 && bash package.command`。
+需要 Apple Command Line Tools（若缺少，运行 `xcode-select --install`）。脚本分别编译两种架构，合并、生成图标、本地签名、验证签名、制作并校验 DMG 和 APP ZIP，输出至 dist。不会退出、卸载或覆盖现有安装。可重复执行，覆盖 dist 中同版本产物。
 
-统计查询与 v0.1.0 相同：PhotoKit 可见资产，排除隐藏项目和全部连拍展开；只统计 image/video。系统授权为 readWrite，但程序不调用图库写入接口。无网络上传。
+## 接收者：安装
+打开 DMG，将 PhotoCount 拖到 Applications。也可以解压 APP ZIP 后拖入应用程序。启动后通过菜单请求照片访问权限。若之前安装过旧版，先退出旧版；建议替换原安装位置，避免两个同标识符的副本及登录项冲突。原安装在 ~/Applications 的用户可直接拖到该目录替换。不要同时运行两个版本。登录项及照片授权可能需要重新确认。
 
-本地 ad-hoc 签名，不是 Apple Developer ID 签名或公证发行版。当前仅完成源码与静态检查，实际编译、登录项、授权和统计需在 Mac 验证。回退：退出新版，打开原下载目录旧版 APP；如启用了新版登录项，请先关闭。
+## 签名限制
+本地 ad-hoc 签名不是 Developer ID 签名，也没有 Apple 公证。接收者可能遇到 Gatekeeper 拦截；仅在确认来源和校验值可信后，按系统设置 > 隐私与安全性提供的“仍要打开”选项操作（若系统允许）。不关闭 Gatekeeper 或 SIP，不批量移除隔离属性。若系统不允许，需正式签名和公证版本。
 
-显示设置使用最近一次统计缓存；图库扫描在后台执行。首次统计完成前显示省略号。
+## 验收
+确认版本、两种架构、照片数量、显示切换、自动刷新及登录项。当前仅完成 Linux 环境下的源码差异与脚本静态检查；macOS 编译、DMG 生成和两种架构实机测试由实际打包验证。DMG 使用系统默认 Finder 布局，不包含定制背景。
